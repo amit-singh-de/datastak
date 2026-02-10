@@ -1,0 +1,134 @@
+# airflow secrets
+apiVersion: v1
+kind: Secret
+metadata:
+  name: airflow-secrets
+  namespace: datastak
+type: Opaque
+stringData:
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "postgresql://admin:admin@postgres.datastak.svc.cluster.local:5432/airflow"
+  AIRFLOW__WEBSERVER__SECRET_KEY: "k8s-datastack-airflow-2026-secret"
+---
+# Airflow Scheduler
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow-scheduler
+  namespace: datastak
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: airflow-scheduler
+  template:
+    metadata:
+      labels:
+        app: airflow-scheduler
+    spec:
+      initContainers:
+        - name: airflow-init
+          image: apache/airflow:2.7.0
+          command: ["airflow", "db", "init"]
+          envFrom:
+            - secretRef:
+                name: airflow-secrets
+
+      containers:
+        - name: airflow-scheduler
+          image: apache/airflow:2.7.0
+          command: ["airflow", "scheduler"]
+          envFrom:
+            - secretRef:
+                name: airflow-secrets
+          resources:
+            requests:
+              cpu: "128m"
+              memory: "256Mi"
+            limits:
+              cpu: "256m"
+              memory: "512Mi"
+          env:
+            - name: AIRFLOW__CORE__EXECUTOR
+              value: "LocalExecutor"
+            - name: AIRFLOW__CORE__LOAD_EXAMPLES
+              value: "false"
+---
+# Airflow-webserver
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow-webserver
+  namespace: datastak
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: airflow-webserver
+  template:
+    metadata:
+      labels:
+        app: airflow-webserver
+    spec:
+      containers:
+        - name: airflow-webserver
+          image: apache/airflow:2.7.0
+          command: ["airflow", "webserver"]
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: airflow-secrets
+          resources:
+            requests:
+              cpu: "256m"
+              memory: "512Mi"
+            limits:
+              cpu: "512m"
+              memory: "1Gi"
+          env:
+            - name: AIRFLOW__CORE__EXECUTOR
+              value: "LocalExecutor"
+            - name: AIRFLOW__CORE__LOAD_EXAMPLES
+              value: "false"
+---
+#Airflow Service to expose the web-ui
+apiVersion: v1
+kind: Service
+metadata:
+  name: airflow-service
+  namespace: datastak
+spec:
+  selector:
+    app: airflow-webserver
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# Job to create user
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: airflow-create-user
+  namespace: datastak
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: create-user
+          image: apache/airflow:2.7.0
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              airflow users create \
+                --username admin \
+                --firstname Admin \
+                --lastname User \
+                --role Admin \
+                --email admin@example.com \
+                --password admin
+          envFrom:
+            - secretRef:
+                name: airflow-secrets
+  backoffLimit: 3

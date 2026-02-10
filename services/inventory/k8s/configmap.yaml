@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inventory-env-vars
+  namespace: datastak
+data:
+  INVENTORY_TOPIC: "inventory"
+  CONSUMER_GROUP: "inventory-service"

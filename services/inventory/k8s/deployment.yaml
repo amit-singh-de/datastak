@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-service
+  namespace: datastak
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory-service
+  template:
+    metadata:
+      labels:
+        app: inventory-service
+    spec:
+      containers:
+        - name: inventory
+          image: inventory-service:v1
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: order-env-vars
+            - configMapRef:
+                name: payment-env-vars
+            - configMapRef:
+                name: inventory-env-vars
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"

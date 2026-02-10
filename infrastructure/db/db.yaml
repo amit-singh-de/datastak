@@ -1,0 +1,113 @@
+# namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: datastak
+---
+# Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: datastak
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+# db stateful set
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: datastak
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgresdb
+          image: postgres:15.15
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_PASSWORD
+              value: admin
+            - name: POSTGRES_USER
+              value: admin
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              cpu: "64m"
+              memory: "128Mi"
+            limits:
+              cpu: "128m"
+              memory: "512Mi"
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - admin
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - admin
+            initialDelaySeconds: 5
+            periodSeconds: 5
+
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: standard
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 512Mi
+---
+# JOB to create DB in Postgres
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-create
+  namespace: datastak
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox
+          command:
+            [
+              "sh",
+              "-c",
+              "until nc -z postgres 5432; do echo waiting; sleep 2; done",
+            ]
+      containers:
+        - name: create-dbs
+          image: postgres:15
+          command: ["sh", "-c"]
+          args:
+            - |
+              PGPASSWORD=admin psql -h postgres.datastak.svc.cluster.local -U admin -c "CREATE DATABASE payments;" || true
+              PGPASSWORD=admin psql -h postgres.datastak.svc.cluster.local -U admin -c "CREATE DATABASE airflow;" || true
+              PGPASSWORD=admin psql -h postgres.datastak.svc.cluster.local -U admin -c "CREATE DATABASE metabase;" || true
+              echo "All databases created"
+  backoffLimit: 1

@@ -1,0 +1,54 @@
+{
+  "type": "record",
+  "name": "OrderCreated",
+  "namespace": "com.datastak.orders.v1",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "event_type", "type": "string", "default": "order.created"},
+    {"name": "timestamp", "type": "string"},
+    {
+      "name": "payload",
+      "type": {
+        "type": "record",
+        "name": "OrderPayload",
+        "fields": [
+          {"name": "order_id", "type": "string"},
+          {"name": "customer_id", "type": "string"},
+          {"name": "customer_name", "type": "string"},
+          {"name": "customer_email", "type": "string"},
+          {
+            "name": "items",
+            "type": {
+              "type": "array",
+              "items": {
+                "type": "record",
+                "name": "OrderItem",
+                "fields": [
+                  {"name": "sku", "type": "string"},
+                  {"name": "name", "type": "string"},
+                  {"name": "price", "type": "int"},
+                  {"name": "quantity", "type": "int"}
+                ]
+              }
+            }
+          },
+          {"name": "total", "type": "int"},
+          {"name": "currency", "type": "string", "default": "INR"},
+          {
+            "name": "shipping_address",
+            "type": {
+              "type": "record",
+              "name": "Address",
+              "fields": [
+                {"name": "street", "type": "string"},
+                {"name": "city", "type": "string"},
+                {"name": "state", "type": "string"},
+                {"name": "pincode", "type": "string"}
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

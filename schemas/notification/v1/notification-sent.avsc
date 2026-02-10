@@ -1,0 +1,24 @@
+{
+  "type": "record",
+  "name": "NotificationSent",
+  "namespace": "com.datastak.notifications.v1",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "event_type", "type": "string", "default": "notification.sent"},
+    {"name": "timestamp", "type": "string"},
+    {
+      "name": "payload",
+      "type": {
+        "type": "record",
+        "name": "NotificationPayload",
+        "fields": [
+          {"name": "notification_id", "type": "string"},
+          {"name": "order_id", "type": "string"},
+          {"name": "customer_id", "type": "string"},
+          {"name": "message", "type": "string"},
+          {"name": "status", "type": "string", "default": "sent"}
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+# namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: datastak
+---
+# Redpanda console for ui Access
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redpanda-ui
+  namespace: datastak
+spec:
+  selector:
+    matchLabels:
+      app: redpanda-ui
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: redpanda-ui
+    spec:
+      containers:
+        - name: redpanda-console
+          image: docker.redpanda.com/redpandadata/console:v3.5.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "$$CONSOLE_CONFIG_FILE" > /tmp/config.yml
+              /app/console
+          env:
+            - name: CONFIG_FILEPATH
+              value: "/tmp/config.yml"
+            - name: SERVER_LISTENPORT
+              value: "9090"
+            - name: CONSOLE_CONFIG_FILE
+              value: |
+                kafka:
+                  brokers: ['redpanda-0.redpanda-service.datastak.svc.cluster.local:9092']
+                schemaRegistry:
+                  enabled: true
+                  urls: ['http://redpanda-0.redpanda-service.datastak.svc.cluster.local:8081']
+                redpanda:
+                  adminApi:
+                    enabled: true
+                    urls: ['http://redpanda-0.redpanda-service.datastak.svc.cluster.local:9644']
+          ports:
+            - containerPort: 9090
+              name: console
+
+---
+# Redpanda streaming statefulset
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redpanda
+  namespace: datastak
+spec:
+  serviceName: redpanda-service
+  selector:
+    matchLabels:
+      app: redpanda
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: redpanda
+    spec:
+      containers:
+        - name: redpanda
+          image: redpandadata/redpanda:v24.1.1
+          command:
+            - rpk
+            - redpanda
+            - start
+            - --smp=1
+            - --memory=512M
+            - --reserve-memory=0M
+            - --overprovisioned
+            - --node-id=0
+            - --kafka-addr=PLAINTEXT://0.0.0.0:9092,EXTERNAL://0.0.0.0:19092
+            - --advertise-kafka-addr=PLAINTEXT://redpanda-0.redpanda-service.datastak.svc.cluster.local:9092,EXTERNAL://localhost:19092
+          ports:
+            - containerPort: 9092
+              name: kafka-api
+            - containerPort: 8081
+              name: schema-registry
+            - containerPort: 8082
+              name: http
+            - containerPort: 9644
+              name: admin
+            - containerPort: 19092
+              name: kafka-api-local
+          resources:
+            limits:
+              cpu: "0.5"
+              memory: "1Gi"
+            requests:
+              cpu: "0.5"
+              memory: "1Gi"
+          volumeMounts:
+            - name: events
+              mountPath: /var/lib/redpanda/data
+  volumeClaimTemplates:
+    - metadata:
+        name: events
+      spec:
+        storageClassName: standard
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Service to Expose redpanda
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda-service
+  namespace: datastak
+spec:
+  clusterIP: None
+  selector:
+    app: redpanda
+  ports:
+    - name: kafka-api
+      port: 9092
+      targetPort: 9092
+    - name: schema-registry
+      port: 8081
+      targetPort: 8081
+    - name: http
+      port: 8082
+      targetPort: 8082
+    - name: admin
+      port: 9644
+      targetPort: 9644
+    - name: kafka-api-local # Add this
+      port: 19092 # Add this
+      targetPort: 19092 # Add this
+---
+# service to expose redpanda-ui
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda-ui-service
+  namespace: datastak
+spec:
+  type: ClusterIP
+  selector:
+    app: redpanda-ui
+  ports:
+    - name: console
+      port: 9090
+      targetPort: 9090

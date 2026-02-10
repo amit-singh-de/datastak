@@ -1,0 +1,26 @@
+{
+  "type": "record",
+  "name": "PaymentFailed",
+  "namespace": "com.datastak.payments.v1",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "event_type", "type": "string", "default": "payment.failed"},
+    {"name": "timestamp", "type": "string"},
+    {
+      "name": "payload",
+      "type": {
+        "type": "record",
+        "name": "PaymentFailedPayload",
+        "fields": [
+          {"name": "payment_id", "type": "string"},
+          {"name": "order_id", "type": "string"},
+          {"name": "customer_id", "type": "string"},
+          {"name": "amount", "type": "int"},
+          {"name": "currency", "type": "string", "default": "INR"},
+          {"name": "reason", "type": "string"},
+          {"name": "status", "type": "string", "default": "failed"}
+        ]
+      }
+    }
+  ]
+}

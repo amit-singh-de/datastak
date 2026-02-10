@@ -1,0 +1,39 @@
+{
+  "type": "record",
+  "name": "StockReserved",
+  "namespace": "com.datastak.inventory.v1",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "event_type", "type": "string", "default": "stock.reserved"},
+    {"name": "timestamp", "type": "string"},
+    {
+      "name": "payload",
+      "type": {
+        "type": "record",
+        "name": "StockReservedPayload",
+        "fields": [
+          {"name": "order_id", "type": "string"},
+          {"name": "payment_id", "type": "string"},
+          {"name": "customer_id", "type": "string"},
+          {"name": "status", "type": "string", "default": "reserved"},
+          {
+            "name": "items",
+            "type": {
+              "type": "array",
+              "items": {
+                "type": "record",
+                "name": "StockItem",
+                "fields": [
+                  {"name": "sku", "type": "string"},
+                  {"name": "name", "type": "string"},
+                  {"name": "quantity", "type": "int"},
+                  {"name": "reserved", "type": "boolean"}
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

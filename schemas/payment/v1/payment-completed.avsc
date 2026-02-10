@@ -1,0 +1,42 @@
+{
+  "type": "record",
+  "name": "PaymentCompleted",
+  "namespace": "com.datastak.payments.v1",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "event_type", "type": "string", "default": "payment.completed"},
+    {"name": "timestamp", "type": "string"},
+    {
+      "name": "payload",
+      "type": {
+        "type": "record",
+        "name": "PaymentCompletedPayload",
+        "fields": [
+          {"name": "payment_id", "type": "string"},
+          {"name": "order_id", "type": "string"},
+          {"name": "customer_id", "type": "string"},
+          {"name": "amount", "type": "int"},
+          {"name": "currency", "type": "string", "default": "INR"},
+          {"name": "method", "type": "string"},
+          {"name": "status", "type": "string", "default": "completed"},
+          {
+            "name": "items",
+            "type": {
+              "type": "array",
+              "items": {
+                "type": "record",
+                "name": "OrderItem",
+                "fields": [
+                  {"name": "sku", "type": "string"},
+                  {"name": "name", "type": "string"},
+                  {"name": "price", "type": "int"},
+                  {"name": "quantity", "type": "int"}
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
