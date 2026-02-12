@@ -1,6 +1,6 @@
 import json
 
-from shared.schema_registry import deserialize
+from shared.schema_registry import deserialize, serialize
 
 from app.config import settings
 from app.consumer import create_consumer
@@ -29,7 +29,9 @@ def main():
                 continue
 
             try:
-                order_event = deserialize(msg.value().decode("utf-8"),"order","order-created")
+                headers = {k: v.decode() for k, v in msg.headers()}
+                event_type = headers.get("event_type")
+                order_event = deserialize(msg.value(),"order",event_type)
                 payload = order_event.get("payload",{})
                 order_id = payload.get("order_id","unknown")
                 customer = payload.get("customer_name","unknown")

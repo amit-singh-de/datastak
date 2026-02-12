@@ -21,38 +21,57 @@ def process_inventory(payment_event: dict) -> dict:
     """
     payload = payment_event.get("payload", {})
     order_id = payload.get("order_id")
-    total = payload.get("total",0)
-    items = payload.get("items", {})
+    payment_id = payload.get("payment_id")
+    items = payload.get("items", [])
     customer_id = payload.get("customer_id")
 
-    # Simulate stock variation
+    # Check stock for each item
     stock_check = get_stock(items)
 
     if items_instock(stock_check):
+        # Transform items for stock-reserved schema
+        reserved_items = []
+        for item in stock_check:
+            reserved_items.append({
+                "sku": item["sku"],
+                "name": item["name"],
+                "quantity": item["quantity"],
+                "reserved": True
+            })
+
         return {
             "event_id": f"evt_{uuid.uuid4().hex[:12]}",
             "event_type": "stock.reserved",
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "payload": {
-                "payment_id": f"pay_{uuid.uuid4().hex[:8]}",
+                "payment_id": payment_id,
                 "order_id": order_id,
                 "customer_id": customer_id,
-                "amount": total,
-                "items": items,
-                "status": "completed"
+                "status": "reserved",
+                "items": reserved_items
             }
         }
     else:
+        # Transform items for stock-failed schema
+        failed_items = []
+        for item in stock_check:
+            failed_items.append({
+                "sku": item["sku"],
+                "name": item["name"],
+                "quantity": item["quantity"],
+                "in_stock": item["in_stock"]
+            })
+
         return {
             "event_id": f"evt_{uuid.uuid4().hex[:12]}",
             "event_type": "stock.failed",
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "payload": {
-                "payment_id": f"pay_{uuid.uuid4().hex[:8]}",
+                "payment_id": payment_id,
                 "order_id": order_id,
                 "customer_id": customer_id,
-                "amount": total,
-                "items": items,
-                "status": "failed"
+                "reason": "out_of_stock",
+                "status": "failed",
+                "items": failed_items
             }
         }

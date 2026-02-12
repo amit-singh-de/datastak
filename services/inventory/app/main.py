@@ -1,5 +1,7 @@
 import json
 
+from shared.schema_registry import deserialize, serialize
+
 from app.config import settings
 from app.consumer import create_consumer
 from app.processor import process_inventory
@@ -27,7 +29,9 @@ def main():
                 continue
 
             try:
-                payment_event = json.loads(msg.value().decode("utf-8"))
+                headers = {k: v.decode() for k, v in msg.headers()}
+                event_type = headers.get("event_type").replace(".","-")
+                payment_event = deserialize(msg.value(),"payment",event_type)
                 payload = payment_event.get("payload",{})
                 order_id = payload.get("order_id","unknown")
                 customer = payload.get("customer_id","unknown")
@@ -38,12 +42,13 @@ def main():
                     print(f"Checking Stock for order {order_id} from {customer}")
 
                     inventory_event = process_inventory(payment_event)
+                    inventory_event_type = inventory_event['event_type'].replace(".","-")
                     status = payment_event.get("payload",{}).get("status","unknown")
-
                     publish_event(
                         topic=settings.INVENTORY_TOPIC,
                         key=order_id,
-                        event=inventory_event
+                        event=inventory_event,
+                        event_type=inventory_event_type
                     )
 
                     if status == "completed":

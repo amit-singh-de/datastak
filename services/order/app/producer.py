@@ -1,7 +1,7 @@
 import json
 
 from confluent_kafka import Producer
-from schema_registry import serialize
+from shared.schema_registry import serialize
 
 from app.config import settings
 
@@ -16,13 +16,14 @@ def delivery_callback(err, msg):
     else:
         print(f"DELIVERED: {msg.topic()} [{msg.partition()}] @ offset {msg.offset()}")
 
-def publish_event(topic: str, key: str, event: dict):
-    avro_bytes = serialize(event,"order","order-created")
+def publish_event(topic: str, key: str, event: dict,event_type:str):
+    avro_bytes = serialize(event,"order",event_type)
     producer.produce(
         topic=topic,
         key=key,
         value=avro_bytes,
-        callback=delivery_callback
+        callback=delivery_callback,
+        headers={"event_type":event_type}
     )
 
 def flush():

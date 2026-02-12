@@ -22,11 +22,12 @@ def main():
         for i in range(settings.BATCH_SIZE):
             order = generate_order()
             order_id = order["payload"]["order_id"]
-
+            event_type = order["event_type"].replace(".","-")
             publish_event(
                 topic=settings.ORDERS_TOPIC,
                 key=order_id,
-                event=order
+                event=order,
+                event_type=event_type
             )
             print(f"  [{i+1}/{settings.BATCH_SIZE}] {order_id} - {order['payload']['customer_name']} - ₹{order['payload']['total']}")
 

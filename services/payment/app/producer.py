@@ -4,7 +4,6 @@ from confluent_kafka import Producer
 from shared.schema_registry import serialize
 
 from app.config import settings
-from datastak.services.shared.test_schema import avro_bytes
 
 producer = Producer({
     'bootstrap.servers':settings.KAFKA_BOOTSTRAP_SERVERS,
@@ -22,6 +21,7 @@ def publish_event(topic: str, key: str, event: dict,event_type: str):
     producer.produce(
         topic=topic,
         key=key,
-        value=json.dumps(event),
-        callback=delivery_callback
+        value=avro_bytes,
+        callback=delivery_callback,
+        headers = {"event_type": event_type}
     )

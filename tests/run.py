@@ -5,6 +5,7 @@ import click
 from config import settings
 from confluent_kafka import Producer
 from generator import generate_order
+from services.shared.schema_registry import deserialize, serialize, validate
 
 producer = Producer({
     'bootstrap.servers': settings.KAFKA_BOOTSTRAP_SERVERS,
@@ -31,11 +32,12 @@ def single(count):
     for i in range(count):
         order = generate_order()
         order_id = order["payload"]["order_id"]
-
+        event_type = "order-created"
+        avro_dump = serialize(order,"order",event_type)
         producer.produce(
             topic=settings.ORDERS_TOPIC,
             key=order_id,
-            value=json.dumps(order),
+            value=avro_dump,
             callback=delivery_callback
         )
 
@@ -61,11 +63,12 @@ def stream(rate, duration):
 
             order = generate_order()
             order_id = order["payload"]["order_id"]
-
+            event_type = "order-created"
+            avro_dump = serialize(order,"order",event_type)
             producer.produce(
                 topic=settings.ORDERS_TOPIC,
                 key=order_id,
-                value=json.dumps(order),
+                value=avro_dump,
                 callback=delivery_callback
             )
             producer.poll(0)  # Trigger callbacks
